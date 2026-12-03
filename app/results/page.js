@@ -101,16 +101,27 @@ export default async function ResultsPage() {
       ? Number(seasonState.total_prize_pool)
       : (players?.length || 0) * netPerPlayer;
 
+  // The winner can only be declared in Final week, and that week is never
+  // closed, so the current week is the finale. Only the finale pick counts
+  // toward the pot, and finale picks never knock anyone out.
+  const finaleWeek = seasonState.current_week;
   const survivors = [];
   const poolWinners = [];
   for (const player of players || []) {
     const playerPicks = picksByPlayer.get(player.id) || [];
     const outWeek = playerPicks.find(
-      (p) => p.contestants?.status === "eliminated" && p.contestants.eliminated_week === p.week
+      (p) =>
+        p.week < finaleWeek &&
+        p.contestants?.status === "eliminated" &&
+        p.contestants.eliminated_week === p.week
     );
     if (outWeek) continue;
     survivors.push(player);
-    if (playerPicks.some((p) => p.contestant_id === seasonState.season_winner_contestant_id)) {
+    if (
+      playerPicks.some(
+        (p) => p.week === finaleWeek && p.contestant_id === seasonState.season_winner_contestant_id
+      )
+    ) {
       poolWinners.push(player);
     }
   }
@@ -138,8 +149,8 @@ export default async function ResultsPage() {
                 style={{ margin: "0 0 14px", background: "var(--sp-teal-soft)", color: "#9fcfc0" }}
               >
                 {poolWinners.length === 1
-                  ? "1 player both survived and picked the winner — they take the full pot."
-                  : `${poolWinners.length} players both survived and picked the winner — they split the pot evenly.`}
+                  ? "1 player both survived and picked the winner in the finale — they take the full pot."
+                  : `${poolWinners.length} players both survived and picked the winner in the finale — they split the pot evenly.`}
               </div>
               {poolWinners.map((p) => (
                 <div key={p.id} className="sp-row">
@@ -156,7 +167,7 @@ export default async function ResultsPage() {
                 className="sp-banner"
                 style={{ margin: "0 0 14px", background: "var(--sp-danger-soft)", color: "#f0a99e" }}
               >
-                Nobody who survived picked {winnerContestant?.name || "the winner"} — the $
+                Nobody who survived picked {winnerContestant?.name || "the winner"} in the finale — the $
                 {potAmount.toLocaleString()} pot rolls over to next season.
               </div>
               {survivors.length > 0 && (

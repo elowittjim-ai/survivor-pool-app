@@ -18,8 +18,10 @@ export default function PickView({
   currentPickId,
   currentPickName,
   picksLocked,
+  isFinale = false,
 }) {
   const [state, formAction, pending] = useActionState(submitPick, initialState);
+  const title = isFinale ? `🏆 Week ${week}: pick the winner` : `Week ${week} pick`;
   const [pendingId, setPendingId] = useState(null);
 
   // formAction's async work has settled (success or error) once pending
@@ -53,13 +55,13 @@ export default function PickView({
   if (picksLocked) {
     return (
       <div className="sp-card">
-        <div className="sp-section-title">Week {week} pick</div>
+        <div className="sp-section-title">{title}</div>
         {currentPickId ? (
           <div
             className="sp-banner"
             style={{ margin: 0, background: "var(--sp-teal-soft)", color: "#9fcfc0" }}
           >
-            🔒 Picks are locked for this week. Your pick: <strong>{currentPickName}</strong>.
+            🔒 Picks are locked for this week. Your {isFinale ? "winner " : ""}pick: <strong>{currentPickName}</strong>.
           </div>
         ) : (
           <div className="sp-banner sp-banner-error" style={{ margin: 0 }}>
@@ -75,9 +77,11 @@ export default function PickView({
 
   return (
     <div className="sp-card">
-      <div className="sp-section-title">Week {week} pick</div>
+      <div className="sp-section-title">{title}</div>
       <p className="sp-section-sub">
-        Who do you think survives this episode? Tap a contestant to lock in your pick.
+        {isFinale
+          ? "It's the finale! Who do you think will WIN Survivor? Tap a contestant to lock in your winner pick."
+          : "Who do you think survives this episode? Tap a contestant to lock in your pick."}
       </p>
 
       {currentPickId && (

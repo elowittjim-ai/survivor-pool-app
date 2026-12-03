@@ -62,6 +62,15 @@ export default async function AdminPage() {
     .single();
   const currentWeek = seasonState?.current_week ?? 1;
 
+  // Separate from the query above so a missing is_finale column (0025 not run
+  // yet) only turns off the Final week card instead of the whole page.
+  const { data: finaleState } = await supabase
+    .from("season_state")
+    .select("is_finale")
+    .eq("id", 1)
+    .maybeSingle();
+  const finaleColumnExists = finaleState != null;
+
   // RLS lets admins see current-week picks (unlike regular players, who only
   // see closed weeks) — that's what makes this live view possible.
   const { data: currentWeekPicks } = await supabase
@@ -124,6 +133,8 @@ export default async function AdminPage() {
           outPlayerIds={outPlayerIds}
           picksLocked={!!seasonState?.picks_locked}
           seasonStarted={!!seasonState?.season_started}
+          isFinale={!!finaleState?.is_finale}
+          finaleColumnExists={finaleColumnExists}
           questions={questions || []}
           totalPrizePool={seasonState?.total_prize_pool}
           buyInAmount={seasonState?.buy_in_amount ?? 25}

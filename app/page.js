@@ -34,6 +34,14 @@ export default async function HomePage() {
     .single();
   const currentWeek = seasonState?.current_week ?? 1;
 
+  // Its own query so a not-yet-migrated is_finale column can't break the one above.
+  const { data: finaleState } = await supabase
+    .from("season_state")
+    .select("is_finale")
+    .eq("id", 1)
+    .maybeSingle();
+  const isFinale = !!finaleState?.is_finale;
+
   const { data: myQuestions } = await supabase
     .from("questions")
     .select("id, question, answer, answered, created_at")
@@ -72,12 +80,16 @@ export default async function HomePage() {
         <div className="sp-hero">
           <img src="/survivor-logo.png" alt="Survivor" className="sp-hero-logo" />
           <div className="sp-display sp-hero-title">Welcome back, {profile.display_name}</div>
-          <p className="sp-hero-sub">Week {currentWeek} is underway — outwit, outplay, outlast.</p>
+          <p className="sp-hero-sub">
+            {isFinale
+              ? "It's finale week — pick who you think will win it all."
+              : `Week ${currentWeek} is underway — outwit, outplay, outlast.`}
+          </p>
           <div style={{ marginTop: 8 }}>
             <EditNameForm currentName={profile.display_name} />
           </div>
           <Link href="/pick" className="sp-btn sp-btn-primary" style={{ marginTop: 14 }}>
-            🔥 Make this week&apos;s pick
+            {isFinale ? "🏆 Pick the winner" : <>🔥 Make this week&apos;s pick</>}
           </Link>
         </div>
 

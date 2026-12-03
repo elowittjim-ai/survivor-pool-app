@@ -32,6 +32,13 @@ export default async function PickPage() {
     .single();
   const currentWeek = seasonState?.current_week ?? 1;
 
+  // Its own query so a not-yet-migrated is_finale column can't break the one above.
+  const { data: finaleState } = await supabase
+    .from("season_state")
+    .select("is_finale")
+    .eq("id", 1)
+    .maybeSingle();
+
   const { data: contestants } = await supabase
     .from("contestants")
     .select("id, name, tribe, photo_url")
@@ -96,6 +103,7 @@ export default async function PickPage() {
             currentPickId={currentPick?.contestant_id || null}
             currentPickName={currentPick?.contestants?.name || null}
             picksLocked={!!seasonState?.picks_locked}
+            isFinale={!!finaleState?.is_finale}
           />
         ) : (
           <div className="sp-card">

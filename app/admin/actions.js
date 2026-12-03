@@ -218,6 +218,13 @@ export async function closeWeek(prevState, formData) {
   const eliminatedIds = formData.getAll("eliminate").map(String);
   const skipAutoPick = formData.get("skipAutoPick") === "true";
 
+  // Finale picks are winner picks, so nobody gets knocked out for picking
+  // someone voted out on finale night — and the finale week has to stay the
+  // current week so the Results page knows which picks decide the pot.
+  if (await isFinaleWeek(supabase)) {
+    return { error: "It's the final week — declare the winner instead of closing the week." };
+  }
+
   const { data: seasonState } = await supabase
     .from("season_state")
     .select("current_week")
@@ -566,12 +573,41 @@ export async function updateCommissionerMessage(prevState, formData) {
   return { success: true };
 }
 
+// Queried on its own (not bundled into a bigger season_state select) so that
+// if the 0025 migration hasn't been run yet, this reads as "not the finale"
+// instead of breaking the query around it.
+async function isFinaleWeek(supabase) {
+  const { data } = await supabase.from("season_state").select("is_finale").eq("id", 1).maybeSingle();
+  return !!data?.is_finale;
+}
+
+export async function setFinaleWeek(prevState, formData) {
+  const on = formData.get("finale") === "on";
+
+  const supabase = await createClient();
+  if (!(await requireAdmin(supabase))) return { error: "Admins only." };
+
+  const { error } = await supabase.from("season_state").update({ is_finale: on }).eq("id", 1);
+  if (error) return { error: "Couldn't change the final week setting." };
+
+  revalidatePath("/admin");
+  revalidatePath("/pick");
+  revalidatePath("/");
+  return { success: true };
+}
+
 export async function declareWinner(prevState, formData) {
   const contestantId = String(formData.get("contestantId") || "");
   if (!contestantId) return { error: "Pick a winner." };
 
   const supabase = await createClient();
   if (!(await requireAdmin(supabase))) return { error: "Admins only." };
+
+  // The pot goes to whoever picked the winner in the finale week, which is
+  // only known once Final week is switched on.
+  if (!(await isFinaleWeek(supabase))) {
+    return { error: "Turn on Final week first, so the finale picks count." };
+  }
 
   const { error } = await supabase
     .from("season_state")
@@ -581,6 +617,7 @@ export async function declareWinner(prevState, formData) {
   if (error) return { error: "Couldn't declare the winner." };
 
   revalidatePath("/admin");
+  revalidatePath("/results");
   revalidatePath("/");
   return { success: true };
 }

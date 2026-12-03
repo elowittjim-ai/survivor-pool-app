@@ -22,6 +22,7 @@ import {
   lockPicks,
   updateContestantTribe,
   updateTotalPrizePool,
+  setFinaleWeek,
 } from "./actions";
 
 const initialState = { error: null, success: false };
@@ -416,6 +417,38 @@ function StartSeasonCard({ seasonStarted, currentWeek }) {
   );
 }
 
+function FinaleWeekCard({ currentWeek, isFinale, isComplete, columnExists }) {
+  const [state, formAction, pending] = useActionState(setFinaleWeek, initialState);
+  if (isComplete) return null;
+
+  return (
+    <div className="sp-card" style={isFinale ? { border: "2px solid var(--sp-gold)" } : undefined}>
+      <div className="sp-section-title">🏆 Final week</div>
+      <p className="sp-section-sub">
+        {isFinale
+          ? `On — week ${currentWeek} is the finale. Players are picking who will WIN, not who survives. Lock picks as usual, then after the finale airs, declare the winner at the bottom of this tab. Don't record eliminations this week.`
+          : "Turn this on before picks open for the finale episode. The pick screen will ask players who will win Survivor, and only that pick counts toward the pot."}
+      </p>
+      {!columnExists && (
+        <div className="sp-banner sp-banner-error" style={{ margin: "0 0 10px" }}>
+          Run migration 0025_finale_week.sql in Supabase before using this.
+        </div>
+      )}
+      {state?.error && <div className="sp-banner sp-banner-error" style={{ margin: "0 0 10px" }}>{state.error}</div>}
+      <form action={formAction}>
+        <input type="hidden" name="finale" value={isFinale ? "off" : "on"} />
+        <button
+          type="submit"
+          className={"sp-btn sp-btn-block " + (isFinale ? "sp-btn-secondary" : "sp-btn-primary")}
+          disabled={pending || !columnExists}
+        >
+          {pending ? "Saving…" : isFinale ? "Turn off Final week" : `🏆 Make week ${currentWeek} the final week`}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 function LockPicksCard({ currentWeek, picksLocked }) {
   const [state, formAction, pending] = useActionState(lockPicks, initialState);
   const [skipAutoPick, setSkipAutoPick] = useState(false);
@@ -745,13 +778,15 @@ function PrizePoolCard({ currentAmount, buyInAmount, adminFeeAmount, approvedCou
   );
 }
 
-function FinaleCard({ activeContestants, isComplete }) {
+function FinaleCard({ activeContestants, isComplete, isFinale }) {
   const [state, formAction, pending] = useActionState(declareWinner, initialState);
   return (
     <div className="sp-card">
       <div className="sp-section-title">🏆 Finale: declare the winner</div>
       <p className="sp-section-sub">
-        Whoever&apos;s still alive and picked this contestant at any point splits the pot.
+        {isFinale || isComplete
+          ? "Whoever's still alive and picked this contestant as their finale pick splits the pot."
+          : "Available once Final week is turned on (top of this tab)."}
       </p>
       {state?.error && <div className="sp-banner sp-banner-error" style={{ margin: "0 0 10px" }}>{state.error}</div>}
       {isComplete && (
@@ -767,7 +802,7 @@ function FinaleCard({ activeContestants, isComplete }) {
               type="submit"
               className="sp-contestant"
               style={{ width: "100%", border: "1px solid var(--sp-border)" }}
-              disabled={pending}
+              disabled={pending || !isFinale || isComplete}
             >
               <div className="sp-avatar">
                 {c.photo_url ? <img src={c.photo_url} alt={c.name} /> : c.name.slice(0, 2).toUpperCase()}
@@ -795,6 +830,8 @@ export default function AdminView({
   outPlayerIds,
   picksLocked,
   seasonStarted,
+  isFinale,
+  finaleColumnExists,
   questions,
   totalPrizePool,
   buyInAmount,
@@ -829,9 +866,15 @@ export default function AdminView({
       {tab === "week" && (
         <>
           <StartSeasonCard seasonStarted={seasonStarted} currentWeek={currentWeek} />
+          <FinaleWeekCard
+            currentWeek={currentWeek}
+            isFinale={isFinale}
+            isComplete={isComplete}
+            columnExists={finaleColumnExists}
+          />
           <LockPicksCard currentWeek={currentWeek} picksLocked={picksLocked} />
-          <CloseWeekCard currentWeek={currentWeek} activeContestants={activeContestants} />
-          <FinaleCard activeContestants={activeContestants} isComplete={isComplete} />
+          {!isFinale && <CloseWeekCard currentWeek={currentWeek} activeContestants={activeContestants} />}
+          <FinaleCard activeContestants={activeContestants} isComplete={isComplete} isFinale={isFinale} />
         </>
       )}
 
