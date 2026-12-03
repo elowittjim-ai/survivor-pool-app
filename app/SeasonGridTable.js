@@ -4,7 +4,10 @@
 
 import { tribeColor } from "./tribeColor";
 
-export function buildGridData(players, allContestants, picks) {
+// lastClosedWeek limits which weeks can clear a player's board, matching the
+// pick screen (which only counts weeks before the current one). Leave it out
+// once the season's over and every week counts.
+export function buildGridData(players, allContestants, picks, lastClosedWeek = Infinity) {
   const activeContestants = (allContestants || [])
     .filter((c) => c.status === "active")
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -26,13 +29,40 @@ export function buildGridData(players, allContestants, picks) {
   const weekByPlayerContestant = new Map();
   const pickCountByContestant = new Map();
   const picksByPlayer = new Map();
-  for (const pick of picks || []) {
+  // Sorted so a contestant picked more than once shows their latest week.
+  const sortedPicks = [...(picks || [])].sort((a, b) => a.week - b.week);
+  for (const pick of sortedPicks) {
     weekByPlayerContestant.set(`${pick.player_id}:${pick.contestant_id}`, pick.week);
     if (pick.week === targetWeekByContestant.get(pick.contestant_id)) {
       pickCountByContestant.set(pick.contestant_id, (pickCountByContestant.get(pick.contestant_id) || 0) + 1);
     }
     if (!picksByPlayer.has(pick.player_id)) picksByPlayer.set(pick.player_id, []);
     picksByPlayer.get(pick.player_id).push(pick);
+  }
+
+  // Once a player has picked every contestant still in the game, their board
+  // is cleared and they can pick anyone again — so blank the active columns
+  // back out, keeping only picks made after the clear. Eliminated columns
+  // keep their full history.
+  const activeIds = new Set(activeContestants.map((c) => c.id));
+  for (const [playerId, playerPicks] of picksByPlayer) {
+    let usedSinceClear = new Set();
+    let clearedThroughWeek = null;
+    for (const pick of playerPicks) {
+      if (pick.week > lastClosedWeek || !activeIds.has(pick.contestant_id)) continue;
+      usedSinceClear.add(pick.contestant_id);
+      if (usedSinceClear.size === activeIds.size) {
+        clearedThroughWeek = pick.week;
+        usedSinceClear = new Set();
+      }
+    }
+    if (clearedThroughWeek === null) continue;
+    for (const id of activeIds) weekByPlayerContestant.delete(`${playerId}:${id}`);
+    for (const pick of playerPicks) {
+      if (pick.week > clearedThroughWeek && activeIds.has(pick.contestant_id)) {
+        weekByPlayerContestant.set(`${playerId}:${pick.contestant_id}`, pick.week);
+      }
+    }
   }
 
   function outWeekFor(playerPicks) {

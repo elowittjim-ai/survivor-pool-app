@@ -48,7 +48,7 @@ export default async function GridPage() {
     .select("player_id, week, contestant_id, contestants(status, eliminated_week)")
     .lte("week", maxVisibleWeek);
 
-  const gridData = buildGridData(players, allContestants, closedPicks);
+  const gridData = buildGridData(players, allContestants, closedPicks, currentWeek - 1);
 
   return (
     <div>
