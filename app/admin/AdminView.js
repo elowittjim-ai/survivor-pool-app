@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import {
   approvePlayer,
   rejectPlayer,
@@ -367,6 +368,7 @@ function CurrentPicksCard({ approvedPlayers, currentWeekPicks, currentWeek, outP
       <p className="sp-section-sub">
         {pickedCount} of {alivePlayers.length} players still in it have picked.
         {outIds.size > 0 && ` (${approvedPlayers.length - alivePlayers.length} already out not shown.)`}
+        {" "}Tap a name to see their pick screen as they see it.
       </p>
       {alivePlayers.length === 0 ? (
         <p className="sp-section-sub">No players still in it.</p>
@@ -375,7 +377,9 @@ function CurrentPicksCard({ approvedPlayers, currentWeekPicks, currentWeek, outP
           const pick = pickByPlayer.get(p.id);
           return (
             <div key={p.id} className="sp-row">
-              <span>{p.display_name}</span>
+              <Link href={`/admin/view-as?player=${p.id}`} style={{ color: "inherit" }}>
+                👁️ {p.display_name}
+              </Link>
               {pick ? (
                 <span>{pick}</span>
               ) : (

@@ -19,6 +19,9 @@ export default function PickView({
   currentPickName,
   picksLocked,
   isFinale = false,
+  // Admin "View as player": show the cards as this player sees them, even
+  // once picks lock, but nothing can be tapped.
+  readOnly = false,
 }) {
   const [state, formAction, pending] = useActionState(submitPick, initialState);
   const title = isFinale ? `🏆 Week ${week}: pick the winner` : `Week ${week} pick`;
@@ -52,7 +55,7 @@ export default function PickView({
     );
   }
 
-  if (picksLocked) {
+  if (picksLocked && !readOnly) {
     return (
       <div className="sp-card">
         <div className="sp-section-title">{title}</div>
@@ -84,13 +87,19 @@ export default function PickView({
           : "Who do you think survives this episode? Tap a contestant to lock in your pick."}
       </p>
 
+      {readOnly && picksLocked && (
+        <div className="sp-banner" style={{ margin: "0 0 14px", background: "var(--sp-teal-soft)", color: "#9fcfc0" }}>
+          🔒 Picks are locked this week — this is what the cards looked like.
+        </div>
+      )}
+
       {currentPickId && (
         <div
           className="sp-banner"
           style={{ margin: "0 0 14px", background: "var(--sp-teal-soft)", color: "#9fcfc0" }}
         >
-          🔒 Locked in: <strong>{currentPickName}</strong>. Tap another contestant anytime
-          before the admin closes the week to change it.
+          🔒 Locked in: <strong>{currentPickName}</strong>.
+          {!readOnly && " Tap another contestant anytime before the admin closes the week to change it."}
         </div>
       )}
 
@@ -111,7 +120,7 @@ export default function PickView({
           const isCurrent = currentPickId === c.id;
           const isUsed = usedSet.has(c.id) && !isCurrent;
           const isPending = pendingId === c.id;
-          const isClickable = !isUsed && !isCurrent && !pending;
+          const isClickable = !readOnly && !isUsed && !isCurrent && !pending;
           return (
             <div
               key={c.id}

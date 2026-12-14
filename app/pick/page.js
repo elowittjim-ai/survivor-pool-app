@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { boardSinceLastClear } from "@/lib/clearedBoard";
+import { loadPickScreen } from "@/lib/pickScreen";
 import { signOut } from "../login/actions";
 import PickView from "../PickView";
 import TabNav from "../TabNav";
@@ -26,52 +26,7 @@ export default async function PickPage() {
     redirect("/login");
   }
 
-  const { data: seasonState } = await supabase
-    .from("season_state")
-    .select("current_week, is_complete, picks_locked")
-    .eq("id", 1)
-    .single();
-  const currentWeek = seasonState?.current_week ?? 1;
-
-  // Its own query so a not-yet-migrated is_finale column can't break the one above.
-  const { data: finaleState } = await supabase
-    .from("season_state")
-    .select("is_finale")
-    .eq("id", 1)
-    .maybeSingle();
-
-  const { data: contestants } = await supabase
-    .from("contestants")
-    .select("id, name, tribe, photo_url")
-    .eq("status", "active")
-    .order("name");
-
-  const { data: myPicks } = await supabase
-    .from("picks")
-    .select("week, contestant_id, contestants(name, status, eliminated_week)")
-    .eq("player_id", user.id)
-    .order("week");
-
-  const picks = myPicks || [];
-
-  let meStatus = { alive: true };
-  for (const pick of picks) {
-    if (pick.week >= currentWeek) continue;
-    const c = pick.contestants;
-    if (c && c.status === "eliminated" && c.eliminated_week === pick.week) {
-      meStatus = { alive: false, outWeek: pick.week, outContestant: c.name };
-      break;
-    }
-  }
-
-  const active = contestants || [];
-  const { usedIds, clearedThroughWeek } = boardSinceLastClear(
-    picks,
-    new Set(active.map((c) => c.id)),
-    currentWeek
-  );
-
-  const currentPick = picks.find((p) => p.week === currentWeek) || null;
+  const { currentWeek, isComplete, outStatus, pickViewProps } = await loadPickScreen(supabase, user.id);
 
   return (
     <div>
@@ -94,28 +49,19 @@ export default async function PickPage() {
         </div>
       </div>
 
-      <TabNav active="pick" showResults={!!seasonState?.is_complete} />
+      <TabNav active="pick" showResults={isComplete} />
 
       <main className="sp-main">
-        {meStatus.alive ? (
-          <PickView
-            week={currentWeek}
-            contestants={active}
-            usedIds={[...usedIds]}
-            clearedThroughWeek={clearedThroughWeek}
-            currentPickId={currentPick?.contestant_id || null}
-            currentPickName={currentPick?.contestants?.name || null}
-            picksLocked={!!seasonState?.picks_locked}
-            isFinale={!!finaleState?.is_finale}
-          />
-        ) : (
+        {outStatus ? (
           <div className="sp-card">
             <div className="sp-section-title">You&apos;re out for this season</div>
             <p className="sp-section-sub">
-              You picked {meStatus.outContestant}, who was voted out in week {meStatus.outWeek}.
+              You picked {outStatus.outContestant}, who was voted out in week {outStatus.outWeek}.
             </p>
-            <div className="sp-status-out">💀 Eliminated week {meStatus.outWeek}</div>
+            <div className="sp-status-out">💀 Eliminated week {outStatus.outWeek}</div>
           </div>
+        ) : (
+          <PickView {...pickViewProps} />
         )}
       </main>
     </div>
