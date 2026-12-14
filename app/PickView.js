@@ -14,7 +14,7 @@ export default function PickView({
   week,
   contestants,
   usedIds,
-  clearedBoard,
+  clearedThroughWeek = null,
   currentPickId,
   currentPickName,
   picksLocked,
@@ -94,13 +94,13 @@ export default function PickView({
         </div>
       )}
 
-      {clearedBoard && (
+      {clearedThroughWeek !== null && (
         <div
           className="sp-banner"
           style={{ margin: "0 0 14px", background: "var(--sp-gold-soft)", color: "#e9c77a" }}
         >
-          You&apos;ve used every contestant at least once — the board is cleared, so
-          everyone&apos;s eligible again, including ones you&apos;ve already picked before.
+          You cleared the board in week {clearedThroughWeek}, so it started over — anyone
+          you&apos;ve picked since then is used again until you clear it again.
         </div>
       )}
 
@@ -109,7 +109,7 @@ export default function PickView({
       <div className="sp-grid-2">
         {contestants.map((c) => {
           const isCurrent = currentPickId === c.id;
-          const isUsed = usedSet.has(c.id) && !clearedBoard && !isCurrent;
+          const isUsed = usedSet.has(c.id) && !isCurrent;
           const isPending = pendingId === c.id;
           const isClickable = !isUsed && !isCurrent && !pending;
           return (

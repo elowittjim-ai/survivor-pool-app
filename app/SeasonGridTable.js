@@ -3,6 +3,7 @@
 // spreadsheet in both places, not two copies that can drift apart.
 
 import { tribeColor } from "./tribeColor";
+import { boardSinceLastClear } from "@/lib/clearedBoard";
 
 // lastClosedWeek limits which weeks can clear a player's board, matching the
 // pick screen (which only counts weeks before the current one). Leave it out
@@ -46,16 +47,7 @@ export function buildGridData(players, allContestants, picks, lastClosedWeek = I
   // keep their full history.
   const activeIds = new Set(activeContestants.map((c) => c.id));
   for (const [playerId, playerPicks] of picksByPlayer) {
-    let usedSinceClear = new Set();
-    let clearedThroughWeek = null;
-    for (const pick of playerPicks) {
-      if (pick.week > lastClosedWeek || !activeIds.has(pick.contestant_id)) continue;
-      usedSinceClear.add(pick.contestant_id);
-      if (usedSinceClear.size === activeIds.size) {
-        clearedThroughWeek = pick.week;
-        usedSinceClear = new Set();
-      }
-    }
+    const { clearedThroughWeek } = boardSinceLastClear(playerPicks, activeIds, lastClosedWeek + 1);
     if (clearedThroughWeek === null) continue;
     for (const id of activeIds) weekByPlayerContestant.delete(`${playerId}:${id}`);
     for (const pick of playerPicks) {

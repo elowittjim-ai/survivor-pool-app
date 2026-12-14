@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { boardSinceLastClear } from "@/lib/clearedBoard";
 import { signOut } from "../login/actions";
 import PickView from "../PickView";
 import TabNav from "../TabNav";
@@ -63,10 +64,12 @@ export default async function PickPage() {
     }
   }
 
-  const usedIds = picks.filter((p) => p.week < currentWeek).map((p) => p.contestant_id);
   const active = contestants || [];
-  const eligibleCount = active.filter((c) => !usedIds.includes(c.id)).length;
-  const clearedBoard = eligibleCount === 0 && active.length > 0;
+  const { usedIds, clearedThroughWeek } = boardSinceLastClear(
+    picks,
+    new Set(active.map((c) => c.id)),
+    currentWeek
+  );
 
   const currentPick = picks.find((p) => p.week === currentWeek) || null;
 
@@ -98,8 +101,8 @@ export default async function PickPage() {
           <PickView
             week={currentWeek}
             contestants={active}
-            usedIds={usedIds}
-            clearedBoard={clearedBoard}
+            usedIds={[...usedIds]}
+            clearedThroughWeek={clearedThroughWeek}
             currentPickId={currentPick?.contestant_id || null}
             currentPickName={currentPick?.contestants?.name || null}
             picksLocked={!!seasonState?.picks_locked}

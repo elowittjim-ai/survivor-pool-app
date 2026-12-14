@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { boardSinceLastClear } from "@/lib/clearedBoard";
 import { sendNewQuestionEmail } from "@/lib/email";
 
 export async function submitPick(prevState, formData) {
@@ -35,7 +36,7 @@ export async function submitPick(prevState, formData) {
   // regardless of what's rendered, so re-check here too.
   const { data: pastPicks } = await supabase
     .from("picks")
-    .select("week, contestants(status, eliminated_week)")
+    .select("week, contestant_id, contestants(status, eliminated_week)")
     .eq("player_id", user.id)
     .lt("week", week);
   const alreadyOut = (pastPicks || []).some(
@@ -56,6 +57,22 @@ export async function submitPick(prevState, formData) {
   if (contestant?.status !== "active") {
     revalidatePath("/pick");
     return { error: "That contestant is out of the game. Please pick someone else." };
+  }
+
+  // Same one-pick rule the pick screen greys cards out by, checked here too
+  // since the screen alone doesn't stop a direct submit.
+  const { data: activeContestants } = await supabase
+    .from("contestants")
+    .select("id")
+    .eq("status", "active");
+  const { usedIds } = boardSinceLastClear(
+    pastPicks || [],
+    new Set((activeContestants || []).map((c) => c.id)),
+    week
+  );
+  if (usedIds.has(contestantId)) {
+    revalidatePath("/pick");
+    return { error: "You've already picked them since you last cleared the board. Please pick someone else." };
   }
 
   // RLS also enforces player_id = auth.uid(), is_approved, and week = current
